@@ -41,6 +41,10 @@
         </x-slot:actions>
     </x-ui.page-header>
 
+    @if ((float) $item->mrp > 0)
+        <p class="mb-4 text-sm"><strong>MRP</strong> ₹{{ number_format((float) $item->mrp, 2) }}</p>
+    @endif
+
     {{-- Key facts --}}
     <div class="grid grid-cols-2 lg:grid-cols-4 bg-white border border-line-light rounded-card shadow-card mb-6 divide-y lg:divide-y-0 divide-line-light lg:divide-x overflow-hidden">
         <div class="p-5">

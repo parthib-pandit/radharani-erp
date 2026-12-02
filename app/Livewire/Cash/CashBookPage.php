@@ -48,6 +48,37 @@ class CashBookPage extends Component
     public array $counts = [];
     public string $closeNote = '';
 
+    public bool $showReset = false;
+
+    public string $resetBook = 'main';
+
+    public string $resetReason = '';
+
+    public function startReset(): void
+    {
+        $this->guard();
+        $this->resetValidation();
+        $this->resetReason = '';
+        $this->resetBook = $this->book;
+        $this->showReset = true;
+    }
+
+    public function saveReset(): void
+    {
+        $this->guard();
+        $this->resetReason = trim($this->resetReason);
+        $this->validate([
+            'resetBook' => 'required|in:main,petty,both',
+            'resetReason' => 'required|string|max:255',
+        ], [], ['resetReason' => 'reason']);
+
+        $books = $this->resetBook === 'both' ? array_keys(CashEntry::BOOKS) : [$this->resetBook];
+        $count = app(CashBook::class)->resetBalances($books, $this->resetReason);
+        $this->date = CashBook::today();
+        $this->showReset = false;
+        $this->dispatch('toast', message: $count ? 'Cash book balance reset. Earlier transactions are still visible.' : 'The selected cash book balances are already zero.', type: 'success');
+    }
+
     public function mount(): void
     {
         abort_unless(Auth::user()?->can('cashbook.manage'), 403);

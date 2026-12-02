@@ -27,7 +27,10 @@ class StorefrontCatalog
     public function payload(?string $currentId = null): array
     {
         $pieces = $this->pieces();
-        $categoryCounts = $pieces->countBy('category');
+        $categories = $this->categories();
+        $categoryCounts = $pieces->countBy('category')->merge(
+            $categories->where('coin', true)->where('quantity', '>', 0)->pluck('quantity', 'slug')
+        );
         $collectionCounts = $pieces->whereNotNull('collection')->countBy('collection');
 
         return [
@@ -44,9 +47,9 @@ class StorefrontCatalog
             'config' => $this->config(),
             'rates' => $this->rates(),
             'purities' => $this->purities($pieces),
-            'metals' => $pieces->pluck('metal')->unique()->values(),
-            'categories' => $this->categories()->filter(fn ($c) => $categoryCounts->has($c['slug']))->values(),
-            'menu' => $this->menu($categoryCounts),
+            'metals' => $pieces->pluck('metal')->merge($categories->where('quantity', '>', 0)->pluck('metal'))->unique()->values(),
+            'categories' => $categories->filter(fn ($c) => $categoryCounts->has($c['slug']))->values(),
+            'menu' => $this->menu($categories, $categoryCounts),
             'collections' => $this->collections()->filter(fn ($c) => $collectionCounts->has($c['slug']))->values(),
             'budgets' => collect(config('storefront.budgets'))->map(fn ($b) => [
                 'slug' => $b['slug'], 'label' => $b['label'], 'min' => $b['min'], 'max' => $b['max'],
@@ -74,7 +77,7 @@ class StorefrontCatalog
             ->get()
             ->map(function (Item $item) use ($newSince) {
                 $category = $item->categoryRow;
-                if (! $category || ! $category->is_active) {
+                if (! $category || ! $category->is_active || $category->isCoin()) {
                     return null; // its subcategory is missing or switched off
                 }
 
@@ -160,11 +163,14 @@ class StorefrontCatalog
             }
         }
         $cats = ItemCategory::active()->orderBy('sort_order')->orderBy('name')->get();
+        $coinCounts = Item::where('status', 'in_stock')
+            ->whereIn('category_id', $cats->filter->isCoin()->pluck('id'))
+            ->selectRaw('category_id, count(*) as quantity')->groupBy('category_id')->pluck('quantity', 'category_id');
         $dupes = $cats->countBy(fn ($c) => mb_strtolower($c->name));
         $piecePhotos = $this->pieces()->filter(fn ($p) => count($p['images']))
             ->groupBy('category')->map(fn ($ps) => $ps->first()['images'][0]);
 
-        return $cats->map(function (ItemCategory $c) use ($extras, $dupes, $piecePhotos) {
+        return $cats->map(function (ItemCategory $c) use ($extras, $dupes, $piecePhotos, $coinCounts) {
             $withoutMetal = preg_replace('/^(' . implode('|', ItemCategory::METALS) . ')\s+/i', '', $c->name);
             $x = $extras->get(self::matchKey($c->name)) ?? $extras->get(self::matchKey($withoutMetal));
             // Same name under two metals: tell them apart ("Gold Earrings", "Silver Earrings").
@@ -175,6 +181,8 @@ class StorefrontCatalog
                 'name' => $name,
                 'metal' => $c->metal,
                 'img' => $x?->image_url ?? $piecePhotos->get($c->slug),
+                'coin' => $c->isCoin(),
+                'quantity' => (int) $coinCounts->get($c->id, 0),
                 'blurb' => $x?->blurb,
                 'inMenu' => (bool) $x?->in_menu,
             ];
@@ -188,9 +196,9 @@ class StorefrontCatalog
     }
 
     // Site menu: metals at the top, their subcategories beneath (only ones with live pieces).
-    private function menu(Collection $categoryCounts): Collection
+    private function menu(Collection $categories, Collection $categoryCounts): Collection
     {
-        return $this->categories()->filter(fn ($c) => $categoryCounts->has($c['slug']))
+        return $categories->filter(fn ($c) => $categoryCounts->has($c['slug']))
             ->groupBy('metal')
             ->map(fn ($rows, $metal) => [
                 'metal' => $metal,

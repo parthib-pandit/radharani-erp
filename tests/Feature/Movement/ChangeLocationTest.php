@@ -55,7 +55,7 @@ class ChangeLocationTest extends TestCase
         $c = Livewire::test(AssignToContainer::class)->call('scan', $a->label)->call('scan', $b->label);
         $this->assertCount(2, $c->get('tray'));
 
-        $c->call('scan', $a->label)->assertSet('feedback.message', 'This item is already scanned.')->assertSet('feedback.tone', 'info');
+        $c->call('scan', $a->label)->assertSet('feedback.message', 'This item is already scanned.')->assertSet('feedback.tone', 'warning')->assertSee('This item is already scanned.');
         $this->assertCount(2, $c->get('tray'), 'not added a second time');
         $this->assertSame($this->from->id, $a->fresh()->packet_id, 'and nothing moved yet');
     }

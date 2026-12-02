@@ -117,7 +117,7 @@ class AssignToContainer extends Component
 
         // Already on the list: nothing is added a second time.
         if (collect($this->tray)->contains(fn ($t) => $t['type'] === $type && $t['id'] === $model->id)) {
-            $this->say('info', $label, 'This item is already scanned.');
+            $this->say('warning', $label, 'This item is already scanned.');
 
             return;
         }
@@ -348,6 +348,9 @@ class AssignToContainer extends Component
     }
 
     // ============================================================== render
+
+    #[\Livewire\Attributes\On('stock-reassigned')]
+    public function refreshAssignments(): void {}
 
     public function render()
     {

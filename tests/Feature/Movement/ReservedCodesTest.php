@@ -82,11 +82,15 @@ class ReservedCodesTest extends TestCase
         $this->assertNull($rows[0]['data']['huid_code']);
         $this->assertEmpty($rows[0]['errors']);
 
-        $c->call('confirmImport');
+        $c->assertSee('No weight entered')
+            ->call('confirmImport')
+            ->assertSee('View imported items')
+            ->assertSee('1 row left out');
 
         $item = Item::where('internal_code', $a)->firstOrFail();
         $this->assertNull($item->huid_code);
         $this->assertSame('on_hold', $item->status);
+        $this->assertSame($item->entry_batch_id, $c->get('createdBatchId'));
         $this->assertEquals(3.25, (float) $item->weight);
         $this->assertSame($item->id, (int) ReservedCode::where('code', $a)->value('used_item_id'));
         $this->assertNull(ReservedCode::where('code', $unused)->value('used_item_id'), 'an unused code stays free');

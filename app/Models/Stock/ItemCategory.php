@@ -38,6 +38,11 @@ class ItemCategory extends Model
         return str_contains(mb_strtolower((string) $name), 'diamond');
     }
 
+    public function isCoin(): bool
+    {
+        return preg_match('/\bcoins?\b/i', $this->name) === 1;
+    }
+
     public function scopeActive($q)
     {
         return $q->where('is_active', true);

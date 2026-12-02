@@ -71,7 +71,7 @@ class CashBook
         $lines = CashEntry::with('user:id,name', 'reversal')->where('book', $book)->where('occurred_on', $date)->orderBy('id')->get()
             ->map(fn (CashEntry $e) => [
                 'at' => $e->created_at, 'source' => 'manual', 'id' => $e->id, 'amount' => $e->signed, 'label' => $e->reason, 'note' => $e->note,
-                'kind' => $e->kind, 'user' => $e->user?->name, 'reversed' => (bool) $e->reversal, 'reverses' => $e->reverses_id, 'transfer' => (bool) $e->transfer_id, 'url' => null,
+                'kind' => $e->kind, 'reset' => $e->is_balance_reset, 'user' => $e->user?->name, 'reversed' => (bool) $e->reversal, 'reverses' => $e->reverses_id, 'transfer' => (bool) $e->transfer_id, 'url' => null,
             ]);
 
         if ($book === 'main') {
@@ -138,9 +138,45 @@ class CashBook
         return $id;
     }
 
+    /** Offset today's balance with one auditable entry for each selected book. */
+    public function resetBalances(array $books, string $reason): int
+    {
+        $books = array_intersect(array_keys(CashEntry::BOOKS), $books);
+        return DB::transaction(function () use ($books, $reason) {
+            $date = self::today();
+            $count = 0;
+            foreach ($books as $book) {
+                CashEntry::where('book', $book)->where('occurred_on', '<=', $date)->lockForUpdate()->get(['id']);
+            }
+            foreach ($books as $book) {
+                $balance = $this->balance($book, $date);
+                if (abs($balance) < 0.005) {
+                    continue;
+                }
+
+                CashEntry::create([
+                    'book' => $book,
+                    'kind' => $balance > 0 ? 'payment' : 'receipt',
+                    'amount' => abs($balance),
+                    'occurred_on' => $date,
+                    'reason' => 'Cash book balance reset',
+                    'note' => trim($reason),
+                    'is_balance_reset' => true,
+                    'user_id' => Auth::id(),
+                ]);
+                $count++;
+            }
+
+            return $count;
+        }, 5);
+    }
+
     /** Put an entry right: a new row the other way round that points at it. One entry can be reversed once; the opening balance and moves between books not at all. */
     public function reverse(CashEntry $entry, string $reason): CashEntry
     {
+        if ($entry->is_balance_reset) {
+            throw new \RuntimeException('A balance reset stays in the history. Record a new entry to adjust the current balance.');
+        }
         if ($entry->reversal()->exists() || $entry->reverses_id) {
             throw new \RuntimeException('This entry has already been put right, or is itself a correction.');
         }

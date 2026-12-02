@@ -11,9 +11,9 @@ class CashEntry extends Model
 
     public $timestamps = false;
 
-    protected $casts = ['occurred_on' => 'date', 'created_at' => 'datetime', 'amount' => 'float'];
+    protected $casts = ['occurred_on' => 'date', 'created_at' => 'datetime', 'amount' => 'float', 'is_balance_reset' => 'boolean'];
 
-    protected $fillable = ['book', 'kind', 'amount', 'occurred_on', 'reason', 'note', 'transfer_id', 'reverses_id', 'user_id', 'created_at'];
+    protected $fillable = ['book', 'kind', 'amount', 'occurred_on', 'reason', 'note', 'transfer_id', 'reverses_id', 'is_balance_reset', 'user_id', 'created_at'];
 
     protected static function booted()
     {

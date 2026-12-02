@@ -99,3 +99,13 @@
 .empty i{font-size:40px;color:var(--accent);}
 .empty h3{font-family:var(--display);font-weight:400;font-size:28px;}
 .empty p{color:var(--ink-2);max-width:42ch;}
+
+/* Coins are shown as stock totals by category. */
+.coin-stock {
+  padding: 1.5rem;
+  border: 1px solid currentColor;
+  align-self: start;
+}
+.coin-stock h3 {
+  margin: 0 0 .5rem;
+}

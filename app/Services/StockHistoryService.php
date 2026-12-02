@@ -212,6 +212,9 @@ class StockHistoryService
             match ($a->event) {
                 'scanned' => $events->push($this->scanEvent($a)),
                 'created' => $events->push($this->event($a, 'created', 'plus', 'in', 'Box created')),
+                'reassigned' => $events->push($this->event($a, 'regroup', 'unlink', 'out', 'Box pieces unassigned', [
+                    $a->getProperty('pieces') . ' piece(s) moved to Unassigned Items',
+                ])),
                 default => $events->push($this->event($a, 'edit', 'edit', 'neutral', 'Box renamed', array_filter([
                     isset($new['code']) ? 'Code ' . ($old['code'] ?? '') . ' → ' . $new['code'] : null,
                     array_key_exists('label', $new) ? 'Label "' . ($new['label'] ?? '') . '"' : null,
@@ -300,6 +303,7 @@ class StockHistoryService
 
                 $meta = array_values(array_filter([
                     $m->purpose_label,
+                    $m->reference_weight !== null ? 'Recorded total weight ' . number_format((float) $m->reference_weight, 3) . ' g' : null,
                     $m->counterparty ? 'With ' . $m->counterparty : null,
                     $m->weight_at_dispatch ? 'Out at ' . number_format((float) $m->weight_at_dispatch, 3) . ' g' : null,
                     $m->weight_at_return ? 'Back at ' . number_format((float) $m->weight_at_return, 3) . ' g' : null,

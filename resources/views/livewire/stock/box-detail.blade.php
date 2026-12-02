@@ -9,6 +9,10 @@
             </x-ui.badge>
         </x-slot:meta>
         <x-slot:actions>
+            @can('movement.create')
+                <livewire:movement.vault-counter-move :box-id="$box->id" />
+            @endcan
+            <x-ui.button variant="secondary" wire:click="$dispatch('open-stock-reassign', { target: 'box:{{ $box->id }}' })">Reassign pieces</x-ui.button>
             <x-ui.button variant="secondary" icon="edit" wire:click="openEdit">Edit</x-ui.button>
             <x-ui.button icon="plus" wire:click="openAdd">Add packets</x-ui.button>
         </x-slot:actions>
@@ -156,4 +160,5 @@
             <x-ui.button type="submit" target="addPackets" icon="check">{{ $addMode === 'new' ? 'Create packet' : 'Move into box' }}</x-ui.button>
         </x-slot:footer>
     </x-ui.modal>
+    <livewire:stock.reassign-container />
 </div>

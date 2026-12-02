@@ -22,6 +22,9 @@ class UnassignedItems extends Component
 {
     public string $search = '';
 
+    #[Url(as: 'batch')]
+    public ?int $importBatch = null;
+
     /** @var array<int, string> */
     public array $selected = [];
 
@@ -176,6 +179,7 @@ class UnassignedItems extends Component
     private function query()
     {
         return Item::query()->whereNull('packet_id')->where('status', '!=', 'sold')
+            ->when($this->importBatch, fn ($q) => $q->where('entry_batch_id', $this->importBatch))
             ->when($this->incompleteOnly, fn ($q) => $q->where(fn ($q) => $q->whereNull('purity')->orWhere('purity', '')->orWhereNull('metal')->orWhereNull('category')->orWhere('category', '')->orWhere('weight', '<=', 0)))
             ->when($this->search, fn ($q) => $q->where(fn ($q) => $q
                 ->where('huid_code', 'like', "%{$this->search}%")
@@ -193,7 +197,7 @@ class UnassignedItems extends Component
 
     public function render()
     {
-        $items = $this->query()->limit(600)->get();
+        $items = $this->query()->when(! $this->importBatch, fn ($query) => $query->limit(600))->get();
 
         $batches = $items->groupBy(fn ($i) => $this->batchKey($i))->map(fn ($rows, $key) => [
             'key' => $key,

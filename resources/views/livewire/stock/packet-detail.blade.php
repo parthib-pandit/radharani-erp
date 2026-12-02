@@ -13,6 +13,8 @@
             @endunless
         </x-slot:meta>
         <x-slot:actions>
+            <x-ui.button variant="secondary" wire:click="openMaking">Change making charge</x-ui.button>
+            <x-ui.button variant="secondary" wire:click="$dispatch('open-stock-reassign', { target: 'packet:{{ $packet->id }}' })">Reassign pieces</x-ui.button>
             <x-ui.button variant="secondary" icon="edit" wire:click="openEdit">Edit</x-ui.button>
             <x-ui.button icon="plus" wire:click="openAdd">Add pieces</x-ui.button>
         </x-slot:actions>
@@ -190,6 +192,36 @@
         <x-slot:footer>
             <x-ui.button variant="secondary" x-on:click="show = false">Cancel</x-ui.button>
             <x-ui.button type="submit" target="moveItems" icon="move">Move pieces</x-ui.button>
+        </x-slot:footer>
+    </x-ui.modal>
+    <livewire:stock.reassign-container />
+    <x-ui.modal wire:model="showMaking" title="Change packet making charges" submit="saveMaking" max-width="md">
+        <p class="mb-4 text-sm">{{ $makingEligible }} unsold piece(s) in {{ $packet->code }} can be updated. Sold pieces keep their current charges.</p>
+        <div class="space-y-4">
+            <x-ui.field label="How should the charge be set?" for="packet-making-mode" error="makingMode">
+                <select id="packet-making-mode" wire:model.live="makingMode" class="rj-select">
+                    <option value="manual">Enter one rate for all eligible pieces</option>
+                    <option value="rules">Use the current pricing rules for each piece</option>
+                </select>
+            </x-ui.field>
+            @if ($makingMode === 'rules')
+                <p class="rj-review-alert">This clears the manual making charge on each eligible piece. Its price will then use the matching pricing rule and follow updates to that rule.</p>
+            @else
+                <x-ui.field label="Charge type" for="packet-making-type" error="makingType">
+                    <select id="packet-making-type" wire:model="makingType" class="rj-select">
+                        <option value="percentage">Percentage of metal value</option>
+                        <option value="flat_per_gram">Rupees per gram</option>
+                        <option value="flat_per_piece">Rupees per piece</option>
+                    </select>
+                </x-ui.field>
+                <x-ui.field label="Rate" for="packet-making-rate" error="makingValue">
+                    <input id="packet-making-rate" type="text" inputmode="decimal" wire:model="makingValue" class="rj-input">
+                </x-ui.field>
+            @endif
+        </div>
+        <x-slot:footer>
+            <x-ui.button variant="ghost" x-on:click="show = false">Cancel</x-ui.button>
+            <x-ui.button type="submit" :disabled="! $makingEligible">Apply to packet</x-ui.button>
         </x-slot:footer>
     </x-ui.modal>
 </div>

@@ -329,6 +329,9 @@
           var n = D.products.filter(function (p) {
             return matches(p, g.key) && g.test(p, o.v);
           }).length;
+          if (g.key === "category" || g.key === "metal") {
+            n += matchingCoins(g.key, o.v).length;
+          }
           var on = state[g.key].indexOf(o.v) > -1;
           if (!n && !on) return "";
           return (
@@ -412,6 +415,21 @@
     update(true);
   });
 
+  function matchingCoins(filterKey, filterValue) {
+    if (state.saved || state.budget.length || state.purity.length || state.occasion.length || state.for.length || state.collection.length) return [];
+    var terms = state.q.toLowerCase().split(/\s+/).filter(Boolean);
+    var categories = filterKey === "category" ? [filterValue] : state.category;
+    var metals = filterKey === "metal" ? [filterValue] : state.metal;
+    return D.categories.filter(function (category) {
+      return category.coin && category.quantity > 0 &&
+        (!categories.length || categories.indexOf(category.slug) !== -1) &&
+        (!metals.length || metals.indexOf(category.metal) !== -1) &&
+        terms.every(function (term) {
+          return (category.name + " " + category.metal).toLowerCase().includes(term.replace(/s$/, ""));
+        });
+    });
+  }
+
   /* ---------- results ---------- */
   function results(animate) {
     var list = D.products
@@ -420,10 +438,12 @@
       })
       .slice();
     list.sort(sorters[state.sort] || sorters.featured);
-    var n = list.length;
-    $("[data-count]").textContent = n + (n === 1 ? " piece" : " pieces");
+    var coins = matchingCoins();
+    var n = list.length + coins.length;
+    var summary = coins.length ? n + (n === 1 ? " result" : " results") : n + (n === 1 ? " piece" : " pieces");
+    $("[data-count]").textContent = summary;
     doc.querySelectorAll("[data-show]").forEach(function (b) {
-      b.textContent = "Show " + n + (n === 1 ? " piece" : " pieces");
+      b.textContent = "Show " + summary;
     });
 
     var grid = $("[data-grid]");
@@ -439,8 +459,11 @@
     } else {
       var html = list.map(function (p) {
         return RJ.card(p);
-      });
-      if (n >= 8 && !state.saved) {
+      }).concat(coins.map(function (category) {
+        return '<article class="coin-stock"><h3>' + esc(category.name) + '</h3><p>' +
+          category.quantity + ' in stock</p></article>';
+      }));
+      if (list.length >= 8 && !state.saved) {
         html.splice(
           6,
           0,

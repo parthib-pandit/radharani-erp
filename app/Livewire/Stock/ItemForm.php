@@ -411,7 +411,7 @@ class ItemForm extends Component
             'net_weight' => $this->net_weight !== '' && $this->net_weight !== null ? $this->net_weight : null,
             'stones' => trim($this->stones) ?: null,
             'stone_value' => $this->stone_value !== '' && $this->stone_value !== null ? $this->stone_value : 0,
-            'mrp' => $this->metal === 'diamond' && is_numeric($this->mrp) ? $this->mrp : null,
+            'mrp' => is_numeric($this->mrp) ? $this->mrp : null,
         ] + $this->diamondData();
 
         $websiteData = $this->canManageWebsite() ? [
@@ -572,7 +572,7 @@ class ItemForm extends Component
             'packet_id' => $this->packet_id,
             'net_weight' => is_numeric($this->net_weight) ? $this->net_weight : null,
             'stone_value' => is_numeric($this->stone_value) ? $this->stone_value : 0,
-            'mrp' => $this->metal === 'diamond' && is_numeric($this->mrp) ? $this->mrp : null,
+            'mrp' => is_numeric($this->mrp) ? $this->mrp : null,
         ]);
         if ($this->editingId) {
             $draft->id = $this->editingId;

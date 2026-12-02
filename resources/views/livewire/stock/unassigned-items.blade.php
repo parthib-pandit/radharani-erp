@@ -23,6 +23,13 @@
         @endif
     </div>
 
+    @if ($importBatch)
+        <div class="mb-4 flex flex-wrap items-center gap-3 text-sm">
+            <p>Showing unassigned pieces from this import.</p>
+            <x-ui.button variant="ghost" size="sm" :href="route('stock.unassigned')">Show all unassigned pieces</x-ui.button>
+        </div>
+    @endif
+
     @forelse ($batches as $b)
         @php $allOn = ! array_diff($b['ids'], $selected); @endphp
         <x-ui.card :padding="false" class="mb-5" wire:key="batch-{{ $b['key'] }}">

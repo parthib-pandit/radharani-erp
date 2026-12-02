@@ -77,6 +77,7 @@
     {{-- Bottom: the count and Done when it keeps scanning, and the Search pill --}}
     <div class="absolute bottom-0 inset-x-0 z-10 px-4 pt-14 pb-[max(1.25rem,env(safe-area-inset-bottom))] bg-gradient-to-t from-black/85 via-black/55 to-transparent">
         <div class="max-w-[520px] mx-auto space-y-3.5">
+            <p x-show="scanWarning" x-text="scanWarning" class="rj-review-alert font-semibold" role="alert"></p>
             <template x-if="continuous && results.length">
                 <div class="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">
                     <template x-for="r in results" :key="r.at + r.code">
@@ -169,11 +170,12 @@ document.addEventListener('alpine:init', () => {
         let scanner = null;
         let audio = null;
         let last = { code: null, at: 0 };
+        const seen = new Set();
 
         return {
             open: false, status: 'idle', error: '', title: 'Scan a code',
             target: null, submit: false, continuous: false, mode: 'fill',
-            results: [], flash: false, lastCode: '',
+            results: [], flash: false, lastCode: '', scanWarning: '',
             // The typed search that sits over the camera.
             searching: false, query: '', matches: [], searched: false, loading: false, searchSeq: 0,
             torchSupported: false, torchOn: false, cameras: [], camIndex: -1,
@@ -185,7 +187,8 @@ document.addEventListener('alpine:init', () => {
                 this.submit = d.submit || false;
                 this.continuous = !!d.continuous;
                 this.mode = d.mode || 'fill';
-                this.results = []; this.lastCode = '';
+                this.results = []; this.lastCode = ''; this.scanWarning = '';
+                seen.clear();
                 this.searching = false; this.query = ''; this.matches = []; this.searched = false;
                 last = { code: null, at: 0 };
                 // Created inside the tap so mobile browsers allow the beep.
@@ -264,6 +267,13 @@ document.addEventListener('alpine:init', () => {
                 // The camera reads the same tag many times a second; count it once.
                 if (!fromSearch && code === last.code && now - last.at < 2500) return;
                 last = { code, at: now };
+                const key = code.toUpperCase();
+                if (this.continuous && seen.has(key)) {
+                    this.scanWarning = code + ' was already scanned. Scan a different tag.';
+                    return;
+                }
+                seen.add(key);
+                this.scanWarning = '';
                 this.feedback(code);
                 this.deliver(code);
                 if (this.continuous) {
