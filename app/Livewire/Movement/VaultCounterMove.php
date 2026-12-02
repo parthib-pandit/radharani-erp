@@ -30,6 +30,24 @@ class VaultCounterMove extends Component
     // Where the tray is going (counters, displays, ...). Moving something already out to a different place is a place change.
     public ?int $locationId = null;
 
+    #[\Livewire\Attributes\Locked]
+    public ?int $boxId = null;
+
+    public bool $showBoxMove = false;
+
+    public string $referenceWeight = '';
+
+    public function openBoxMove(): void
+    {
+        abort_unless($this->boxId && Auth::user()?->can('movement.create'), 403);
+        $this->resetValidation();
+        $this->reset(['referenceWeight', 'vaultTrayId', 'feedback', 'tray']);
+        $this->locationId = Location::defaultFloor()?->id;
+        $current = Location::latestVaultMove('box', $this->boxId);
+        $this->direction = $current?->movement_type === 'vault_out' ? 'to_vault' : 'to_counter';
+        $this->showBoxMove = true;
+    }
+
     public function mount(): void
     {
         $this->locationId = Location::defaultFloor()?->id;
@@ -134,7 +152,7 @@ class VaultCounterMove extends Component
         $label = $type === 'item' ? $model->label : $model->code;
 
         if (collect($this->tray)->contains(fn ($t) => $t['type'] === $type && $t['id'] === $model->id)) {
-            $this->feedback('info', $label, 'This item is already scanned.');
+            $this->feedback('warning', $label, 'This item is already scanned.');
             return;
         }
 
@@ -252,7 +270,18 @@ class VaultCounterMove extends Component
 
     public function confirmMove(): void
     {
-        if (! $this->tray) {
+        if ($this->boxId) {
+            abort_unless(Auth::user()?->can('movement.create'), 403);
+            $floorIds = Location::active()->floor()->pluck('id');
+            $this->validate([
+                'direction' => 'required|in:to_counter,to_vault',
+                'referenceWeight' => 'required|numeric|decimal:0,3|gt:0|max:999999999.999',
+                'locationId' => ['required_if:direction,to_counter', 'nullable', \Illuminate\Validation\Rule::in($floorIds)],
+            ], [], ['referenceWeight' => 'total weight', 'locationId' => 'destination']);
+            $this->reset(['tray', 'vaultTrayId']);
+        }
+
+        if (! $this->boxId && ! $this->tray) {
             return;
         }
 
@@ -260,6 +289,11 @@ class VaultCounterMove extends Component
         $skipped = [];
 
         DB::transaction(function () use ($type, &$skipped) {
+            if ($this->boxId) {
+                $box = Box::query()->lockForUpdate()->findOrFail($this->boxId);
+                $this->consider('box', $box);
+            }
+
             foreach ($this->tray as $t) {
                 // Re-check at confirm time: a piece may have been sold or dispatched meanwhile.
                 if ($t['type'] === 'item' && ($item = Item::find($t['id'])) && $this->blockedReason($item)) {
@@ -287,6 +321,7 @@ class VaultCounterMove extends Component
                     'purpose_label' => $type === 'vault_out' ? (! empty($t['placeChange']) ? 'Place change' : 'Counter display') : ($this->isTray($vaultPlace) ? 'Placed on a tray' : 'Closing stock'),
                     'user_id' => Auth::id(),
                     'weight_at_dispatch' => $t['weight'],
+                    'reference_weight' => $this->boxId ? $this->referenceWeight : null,
                 ]);
                 if ($type === 'vault_in') {
                     $this->keepIn($t['type'], $t['id'], $vaultPlace);
@@ -295,6 +330,14 @@ class VaultCounterMove extends Component
         });
 
         $moved = count($this->tray) - count($skipped);
+        if ($this->boxId && ! $moved) {
+            $this->addError('referenceWeight', $this->feedback['message'] ?? 'This movement has already been recorded.');
+            return;
+        }
+        if ($this->boxId) {
+            $this->showBoxMove = false;
+            $this->dispatch('box-moved');
+        }
         $where = $this->direction === 'to_counter'
             ? 'sent to ' . (Location::find($this->locationId)?->name ?? 'the counter')
             : ($this->isTray($this->vaultTrayId) ? 'put on ' . (Location::find($this->vaultTrayId)?->name ?? 'a tray')
@@ -454,6 +497,12 @@ class VaultCounterMove extends Component
 
     public function render()
     {
+        if ($this->boxId) {
+            return view('livewire.movement.box-vault-move', [
+                'floorLocations' => Location::active()->floor()->orderBy('name')->get(),
+            ]);
+        }
+
         $latest = Movement::query()->selectRaw('MAX(id)')
             ->whereIn('movement_type', Movement::PAIRS['vault'])
             ->groupBy('trackable_type', 'trackable_id');

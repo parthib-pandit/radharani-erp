@@ -98,7 +98,10 @@
                     @endif
                 </td>
                 <td class="text-right whitespace-nowrap tabular text-[13px]">
-                    @if ($m->weight_at_return !== null)
+                    @if ($m->reference_weight !== null)
+                        {{ number_format((float) $m->reference_weight, 3) }} g
+                        <div class="text-[12px] text-ink_text-muted">Reference weight</div>
+                    @elseif ($m->weight_at_return !== null)
                         {{ number_format((float) $m->weight_at_return, 3) }} g
                         @if ($m->weight_loss !== null)<div class="text-[12px] {{ (float) $m->weight_loss > 0 ? 'text-warning font-semibold' : 'text-ink_text-muted' }}">loss {{ number_format((float) $m->weight_loss, 3) }}</div>@endif
                     @elseif ($m->weight_at_dispatch !== null)

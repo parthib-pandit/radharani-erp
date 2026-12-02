@@ -165,6 +165,32 @@
             @endforeach
         </div>
 
+        @if ($counts['duplicate'] || $counts['error'] || $unusedCodes)
+            <div class="rj-review-alert mb-4" role="alert">
+                <p class="font-bold">Check these rows before importing</p>
+                <p>Rows with problems are left out. Tick a possible duplicate only if it is a separate piece. A HUID or issued code can only be used once.</p>
+                @include('livewire.stock.partials.import-issues', ['includeUnselected' => false])
+            </div>
+        @endif
+
+        <div class="space-y-2 sm:hidden">
+            @forelse ($visible as $i => $r)
+                <label wire:key="rv-mobile-{{ $i }}" class="flex items-start gap-3 rounded-card border border-line bg-white p-3 text-sm">
+                    <input type="checkbox" class="rj-checkbox mt-1" @checked($r['include']) @disabled($r['errors']) wire:click="toggleInclude({{ $i }})" aria-label="Import row {{ $r['line'] }}">
+                    <span class="min-w-0">
+                        <span class="block font-semibold">Row {{ $r['line'] }} · {{ $r['data']['category'] }}</span>
+                        <span class="block break-words">{{ $r['data']['internal_code'] ?? $r['data']['huid_code'] ?? 'New code on import' }} · {{ $r['data']['weight'] ?: 'No weight' }} {{ $r['data']['weight'] ? 'g' : '' }}</span>
+                        @if ($r['errors'] || $r['duplicate'])
+                            <span class="mt-1 block font-semibold text-amber-950">{{ implode('. ', $r['errors']) ?: $r['duplicate'] }}</span>
+                        @endif
+                    </span>
+                </label>
+            @empty
+                <p class="p-3 text-sm">No rows in this group.</p>
+            @endforelse
+        </div>
+
+        <div class="hidden sm:block">
         <x-ui.datatable>
             <x-slot:toolbar>
                 <span class="text-[13px] text-ink_text-secondary">Showing <span class="font-semibold text-ink_text-primary">{{ $visible->count() }}</span> of {{ $counts['all'] }} rows</span>
@@ -204,7 +230,7 @@
                                 @foreach ($r['errors'] as $e)<x-ui.badge tone="danger" size="sm">{{ $e }}</x-ui.badge>@endforeach
                             </div>
                         @elseif ($r['duplicate'])
-                            <x-ui.badge tone="warning" size="sm" title="{{ $r['duplicate'] }}"><x-ui.icon name="copy" :size="11" /> {{ \Illuminate\Support\Str::limit($r['duplicate'], 34) }}</x-ui.badge>
+                            <x-ui.badge tone="warning" size="sm" title="{{ $r['duplicate'] }}"><x-ui.icon name="copy" :size="11" /> {{ $r['duplicate'] }}</x-ui.badge>
                         @else
                             <x-ui.badge tone="success" size="sm">Looks good</x-ui.badge>
                         @endif
@@ -214,6 +240,7 @@
                 <tr><td colspan="9"><x-ui.empty-state icon="check-circle" title="No rows in this group" compact /></td></tr>
             @endforelse
         </x-ui.datatable>
+        </div>
 
         <div class="sticky bottom-4 z-[5] mt-6 flex flex-wrap items-center gap-4 px-5 py-4 rounded-card bg-ink text-white shadow-modal ring-1 ring-black/40">
             <div class="flex-1 min-w-[200px]">
@@ -235,8 +262,16 @@
                 <div class="w-16 h-16 mx-auto rounded-2xl bg-success-bg text-success flex items-center justify-center animate-rise-in">
                     <x-ui.icon name="check" :size="30" />
                 </div>
-                <h2 class="font-display text-[32px] font-semibold mt-5">{{ count($createdIds) }} {{ \Illuminate\Support\Str::plural('piece', count($createdIds)) }} added to stock</h2>
-                <p class="text-[13.5px] text-ink_text-secondary mt-1">Each one has its own history starting today.</p>
+                <h2 class="font-display text-[32px] font-semibold mt-5">{{ count($createdIds) }} {{ \Illuminate\Support\Str::plural('piece', count($createdIds)) }} imported</h2>
+                <p class="text-[13.5px] text-ink_text-secondary mt-1">Imported pieces are in Unassigned Items. Put them in a packet to make them available for sale.</p>
+
+                @php $skipped = count($reviewRows) + count($unusedCodes) - count($createdIds); @endphp
+                @if ($skipped)
+                    <div class="rj-review-alert mt-5 text-left" role="status">
+                        <p class="font-bold">{{ $skipped }} {{ \Illuminate\Support\Str::plural('row', $skipped) }} left out</p>
+                        @include('livewire.stock.partials.import-issues', ['includeUnselected' => true])
+                    </div>
+                @endif
 
                 @if ($created->isNotEmpty())
                     <div class="flex flex-wrap justify-center gap-1.5 mt-6">
@@ -250,7 +285,9 @@
                 @endif
 
                 <div class="flex flex-wrap justify-center gap-2.5 mt-8">
-                    <x-ui.button icon="gem" :href="route('stock.items')">Go to inventory</x-ui.button>
+                    @if ($createdBatchId)
+                        <x-ui.button icon="gem" :href="route('stock.unassigned', ['batch' => $createdBatchId])">View imported items</x-ui.button>
+                    @endif
                     <x-ui.button variant="ghost" icon="upload" wire:click="startOver">Import another file</x-ui.button>
                 </div>
             </x-ui.card>

@@ -71,6 +71,10 @@
     .rj-help {
         @apply text-[12px] text-ink_text-secondary mt-1.5;
     }
+    .rj-review-alert {
+        @apply rounded-xl border-2 border-amber-600 bg-amber-50 p-4 text-sm text-amber-950;
+    }
+
     .rj-error {
         @apply flex items-center gap-1 text-[12px] font-medium text-danger mt-1.5;
     }

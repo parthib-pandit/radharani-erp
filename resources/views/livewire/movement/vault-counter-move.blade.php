@@ -94,7 +94,7 @@
                         'mt-3 flex items-center gap-3 px-3.5 py-2.5 rounded-control text-[13px] animate-rise-in',
                         'bg-success-bg text-success' => $feedback['tone'] === 'success',
                         'bg-danger-bg text-danger' => $feedback['tone'] === 'error',
-                        'bg-warning-bg text-warning' => $feedback['tone'] === 'warning',
+                        'rj-review-alert font-semibold' => $feedback['tone'] === 'warning',
                         'bg-info-bg text-info' => $feedback['tone'] === 'info',
                     ])>
                         <x-ui.icon :name="['success' => 'check-circle', 'error' => 'x-circle', 'warning' => 'alert-triangle', 'info' => 'info'][$feedback['tone']]" :size="16" class="shrink-0" />

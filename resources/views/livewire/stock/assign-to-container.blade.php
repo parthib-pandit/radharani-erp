@@ -2,6 +2,7 @@
     <x-ui.page-header title="Change Item location" subtitle="Keep the system matching the stock room. Put pieces into packets and packets into boxes."
         :crumbs="[['label' => 'Stock', 'href' => route('stock.items')], ['label' => 'Change Item location']]">
         <x-slot:actions>
+            <x-ui.button variant="secondary" wire:click="$dispatch('open-stock-reassign')">Reassign pieces</x-ui.button>
             <div class="rj-segment">
                 <button type="button" wire:click="setMode('move')" class="{{ $mode === 'move' ? 'is-active' : '' }}"><x-ui.icon name="scan" :size="14" /> Move</button>
                 <button type="button" wire:click="setMode('sheet')" class="{{ $mode === 'sheet' ? 'is-active' : '' }}"><x-ui.icon name="file-spreadsheet" :size="14" /> Spreadsheet</button>
@@ -35,13 +36,14 @@
                     </form>
 
                     @if ($feedback)
-                        <div wire:key="fb-{{ md5(json_encode($feedback) . count($tray)) }}" @class([
+                        <div role="{{ $feedback['tone'] === 'success' ? 'status' : 'alert' }}" wire:key="fb-{{ md5(json_encode($feedback) . count($tray)) }}" @class([
                             'mt-3 flex items-center gap-3 px-3.5 py-2.5 rounded-control text-[13px] animate-rise-in',
                             'bg-success-bg text-success' => $feedback['tone'] === 'success',
                             'bg-danger-bg text-danger' => $feedback['tone'] === 'error',
                             'bg-info-bg text-info' => $feedback['tone'] === 'info',
+                            'rj-review-alert font-semibold' => $feedback['tone'] === 'warning',
                         ])>
-                            <x-ui.icon :name="['success' => 'check-circle', 'error' => 'x-circle', 'info' => 'info'][$feedback['tone']]" :size="16" class="shrink-0" />
+                            <x-ui.icon :name="['success' => 'check-circle', 'error' => 'x-circle', 'warning' => 'alert-triangle', 'info' => 'info'][$feedback['tone']]" :size="16" class="shrink-0" />
                             @if ($feedback['code'] !== '')<span class="rj-code">{{ $feedback['code'] }}</span>@endif
                             <span class="text-ink_text-secondary">{{ $feedback['message'] }}</span>
                         </div>
@@ -187,4 +189,5 @@
             </x-ui.card>
         </div>
     @endif
+    <livewire:stock.reassign-container />
 </div>

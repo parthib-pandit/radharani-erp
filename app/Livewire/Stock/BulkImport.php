@@ -56,11 +56,20 @@ class BulkImport extends Component
     public bool $withCodes = true;
 
     // Step 3
+    #[\Livewire\Attributes\Locked]
     public array $reviewRows = [];
     public string $reviewFilter = 'all'; // all | ready | duplicate | error
 
     // Step 4
+    #[\Livewire\Attributes\Locked]
     public array $createdIds = [];
+
+    #[\Livewire\Attributes\Locked]
+    public ?int $createdBatchId = null;
+
+    public array $unusedCodes = [];
+
+    public array $importIssues = [];
 
     // ---------------------------------------------------------------- step 1
 
@@ -174,6 +183,7 @@ class BulkImport extends Component
         $reservedCodes = \App\Models\Stock\ReservedCode::pluck('used_item_id', 'code')->all(); // code => the piece that carries it, or null
         $seenHuids = [];
         $this->reviewRows = [];
+        $this->unusedCodes = [];
 
         foreach ($this->rows as $n => $row) {
             $chargeProblems = [];
@@ -184,6 +194,7 @@ class BulkImport extends Component
             $isReserved = $cell !== '' && array_key_exists($cell, $reservedCodes);
             // A row of a downloaded sheet left without a weight is a code nobody used: skipped, the code stays free.
             if ($isReserved && $reservedCodes[$cell] === null && $get('weight') === '') {
+                $this->unusedCodes[] = ['line' => $n + 2, 'code' => $cell];
                 continue;
             }
 
@@ -216,7 +227,7 @@ class BulkImport extends Component
             }
 
             $errors = $chargeProblems;
-            if (! is_numeric($data['weight']) || (float) $data['weight'] <= 0) $errors[] = 'Weight is not a number';
+            if (! is_numeric($data['weight']) || (float) $data['weight'] <= 0) $errors[] = 'Enter a weight greater than zero';
             if (! $data['metal']) $errors[] = 'Unknown metal "' . $get('metal') . '"';
             if (! $data['making_type']) $errors[] = 'Unknown making type "' . $get('making_type') . '"';
             if (! is_numeric($data['making_value'])) $errors[] = 'Making value is not a number';
@@ -231,12 +242,12 @@ class BulkImport extends Component
             $duplicate = null;
             if ($data['internal_code']) {
                 if ($reservedCodes[$data['internal_code']] !== null || isset($seenHuids['code:' . $data['internal_code']])) {
-                    $duplicate = $reservedCodes[$data['internal_code']] !== null ? 'Code already on a piece' : 'Same code as row ' . $seenHuids['code:' . $data['internal_code']];
+                    $duplicate = $reservedCodes[$data['internal_code']] !== null ? 'Code ' . $data['internal_code'] . ' is already assigned to a piece' : 'Same code as row ' . $seenHuids['code:' . $data['internal_code']];
                 }
                 $seenHuids['code:' . $data['internal_code']] ??= $n + 2;
             } elseif ($data['huid_code']) {
                 if (isset($existingHuids[$data['huid_code']])) {
-                    $duplicate = 'HUID already in stock';
+                    $duplicate = 'HUID ' . $data['huid_code'] . ' is already assigned to a piece';
                 } elseif (isset($seenHuids[$data['huid_code']])) {
                     $duplicate = 'Same HUID as row ' . $seenHuids[$data['huid_code']];
                 }
@@ -314,18 +325,39 @@ class BulkImport extends Component
 
     public function confirmImport(): void
     {
+        abort_unless(auth()->user()?->can('stock.manage'), 403);
+        if ($this->step !== 3) {
+            return;
+        }
+
         $rows = array_filter($this->reviewRows, fn ($r) => $r['include'] && ! $r['errors']);
         if (! $rows) {
             $this->dispatch('toast', message: 'Tick at least one row to import.', type: 'warning');
             return;
         }
 
-        $this->createdIds = DB::transaction(function () use ($rows) {
+        $this->importIssues = [];
+        [$this->createdIds, $this->createdBatchId, $this->importIssues] = DB::transaction(function () use ($rows) {
             $ids = [];
             // One batch per upload, identified by the time of the entry.
-            $batch = \App\Models\Stock\EntryBatch::create(['kind' => 'import', 'note' => $this->fileName ?? null, 'user_id' => \Illuminate\Support\Facades\Auth::id()]);
+            $batch = null;
+            $issues = [];
+            $reserved = \App\Models\Stock\ReservedCode::whereIn('code', array_column(array_column($rows, 'data'), 'internal_code'))
+                ->orderBy('code')->lockForUpdate()->get()->keyBy('code');
             foreach ($rows as $row) {
                 $d = $row['data'];
+                $code = $d['internal_code'];
+                $huid = $d['huid_code'];
+                if ($code && (! $reserved->has($code) || $reserved[$code]->used_item_id !== null || Item::withTrashed()->where('internal_code', $code)->exists())) {
+                    $issues[$row['line']] = "Code {$code} has already been used or is no longer reserved.";
+                    continue;
+                }
+                if ($huid && Item::where('huid_code', $huid)->orderBy('id')->lockForUpdate()->first(['id'])) {
+                    $issues[$row['line']] = "HUID {$huid} is already assigned to another piece.";
+                    continue;
+                }
+
+                $batch ??= \App\Models\Stock\EntryBatch::create(['kind' => 'import', 'note' => $this->fileName, 'user_id' => auth()->id()]);
                 $item = Item::create([
                     'huid_code' => $d['huid_code'],
                     // A code reserved on the downloaded sheet, else no HUID -> the curated non-ambiguous internal code (never a second generator).
@@ -347,16 +379,15 @@ class BulkImport extends Component
                     'entry_batch_id' => $batch->id,
                 ]);
                 if ($d['internal_code']) {
-                    \App\Models\Stock\ReservedCode::claim($d['internal_code'], $item);
+                    $reserved[$code]->update(['used_item_id' => $item->id, 'used_at' => now()]);
                 }
                 $ids[] = $item->id;
             }
 
-            return $ids;
-        });
+            return [$ids, $batch?->id, $issues];
+        }, 3);
 
         $this->step = 4;
-        $this->dispatch('toast', message: count($this->createdIds) . ' piece(s) added to stock.', type: 'success');
     }
 
     public function printLabels()

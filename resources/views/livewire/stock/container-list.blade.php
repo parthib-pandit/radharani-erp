@@ -2,6 +2,7 @@
     <x-ui.page-header title="Boxes & Packets" subtitle="Every box and packet in one list. Boxes hold packets, packets hold pieces."
         :crumbs="[['label' => 'Stock', 'href' => route('stock.items')], ['label' => 'Boxes & Packets']]">
         <x-slot:actions>
+            <x-ui.button variant="secondary" wire:click="$dispatch('open-stock-reassign')">Reassign pieces</x-ui.button>
             <x-ui.button variant="secondary" icon="layers" :href="route('stock.configurator')">Configurator</x-ui.button>
             <x-ui.button variant="secondary" icon="plus" wire:click="create('packet')">New packet</x-ui.button>
             <x-ui.button icon="plus" wire:click="create('box')">New box</x-ui.button>
@@ -137,4 +138,5 @@
             <x-ui.button type="submit" target="save" icon="check">{{ $editingId ? 'Save changes' : 'Create ' . $formType }}</x-ui.button>
         </x-slot:footer>
     </x-ui.modal>
+    <livewire:stock.reassign-container />
 </div>

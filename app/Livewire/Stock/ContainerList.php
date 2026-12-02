@@ -187,6 +187,9 @@ class ContainerList extends Component
         return DB::query()->fromSub($boxes->unionAll($packets), 'c');
     }
 
+    #[\Livewire\Attributes\On('stock-reassigned')]
+    public function refreshAssignments(): void {}
+
     public function render()
     {
         $query = $this->union()

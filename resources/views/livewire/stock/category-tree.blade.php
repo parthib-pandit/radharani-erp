@@ -36,7 +36,7 @@
                     @foreach ($metals as $v => $label)<option value="{{ $v }}">{{ $label }}</option>@endforeach
                 </select>
             </x-ui.field>
-            <x-ui.field label="Subcategory" for="cat-name" error="name" hint="For example Earrings, Bangles or Sakha. Renaming updates every piece in it.">
+            <x-ui.field label="Subcategory" for="cat-name" error="name" hint="Use a name such as Coins or 5 g Coins to show a stock count on the website. Renaming updates every piece in this category.">
                 <input id="cat-name" type="text" wire:model="name" maxlength="50" class="rj-input @error('name') is-invalid @enderror" autofocus>
             </x-ui.field>
             <x-ui.field label="Order in lists" for="cat-order" error="sort_order">

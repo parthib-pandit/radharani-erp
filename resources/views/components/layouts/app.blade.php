@@ -30,7 +30,7 @@
 </div>
 
 {{-- Toasts: $this->dispatch('toast', message: '...', type: 'success|error|info|warning') from any component --}}
-<div class="fixed bottom-5 right-5 z-toast flex flex-col items-end gap-2.5 pointer-events-none w-[calc(100%-2.5rem)] sm:w-auto"
+<div class="fixed top-16 right-3 sm:top-auto sm:bottom-5 sm:right-5 z-toast flex flex-col items-end gap-2.5 pointer-events-none w-[calc(100%-1.5rem)] sm:w-auto"
      x-data="toasts()" x-on:toast.window="push($event.detail)"
      @if (session('status') || session('toast')) x-init="push({ message: @js(session('toast') ?? session('status')), type: 'success' })" @endif>
     <template x-for="t in items" :key="t.id">
@@ -122,7 +122,7 @@ document.addEventListener('alpine:init', () => {
             const d = Array.isArray(detail) ? detail[0] : detail;
             if (!d || !d.message) return;
             const id = Date.now() + Math.random();
-            const timeout = d.type === 'error' ? 6000 : 3800;
+            const timeout = ['error', 'warning'].includes(d.type) ? 10000 : 3800;
             this.items.push({ id, message: d.message, type: d.type || 'success', visible: true, timeout });
             setTimeout(() => this.dismiss(id), timeout);
         },

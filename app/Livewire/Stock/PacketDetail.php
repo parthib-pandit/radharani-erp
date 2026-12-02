@@ -13,6 +13,48 @@ class PacketDetail extends Component
 {
     public Packet $packet;
 
+    public bool $showMaking = false;
+
+    public string $makingMode = 'manual';
+
+    public string $makingType = 'percentage';
+
+    public string $makingValue = '';
+
+    public function openMaking(): void
+    {
+        abort_unless(auth()->user()?->can('stock.manage'), 403);
+        $this->resetValidation();
+        $this->reset(['makingMode', 'makingType', 'makingValue']);
+        $this->showMaking = true;
+    }
+
+    public function saveMaking(): void
+    {
+        abort_unless(auth()->user()?->can('stock.manage'), 403);
+        $this->validate([
+            'makingMode' => 'required|in:manual,rules',
+            'makingType' => 'required_if:makingMode,manual|in:percentage,flat_per_gram,flat_per_piece',
+            'makingValue' => $this->makingMode === 'manual' ? 'required|numeric|decimal:0,2|gt:0|max:99999999.99' : 'nullable',
+        ], [], ['makingValue' => 'rate']);
+
+        $count = \Illuminate\Support\Facades\DB::transaction(function () {
+            $items = $this->packet->items()->where('status', '!=', 'sold')
+                ->orderBy('id')->lockForUpdate()->get();
+            $changes = $this->makingMode === 'rules'
+                ? ['making_type' => 'percentage', 'making_value' => 0]
+                : ['making_type' => $this->makingType, 'making_value' => $this->makingValue];
+            foreach ($items as $item) {
+                $item->update($changes);
+            }
+
+            return $items->count();
+        }, 3);
+
+        $this->showMaking = false;
+        $this->dispatch('toast', message: $count ? "{$count} piece(s) now use the selected making charge option." : 'There are no eligible pieces in this packet.', type: $count ? 'success' : 'warning');
+    }
+
     // Edit modal (code, label, box)
     public bool $showEdit = false;
     public string $code = '';
@@ -118,6 +160,9 @@ class PacketDetail extends Component
         $this->dispatch('toast', message: 'QR label issued. Print it from the panel.', type: 'success');
     }
 
+    #[\Livewire\Attributes\On('stock-reassigned')]
+    public function refreshAssignments(): void {}
+
     public function render(StockHistoryService $history)
     {
         $this->packet->load('box');
@@ -127,6 +172,7 @@ class PacketDetail extends Component
 
         return view('livewire.stock.packet-detail', [
             'items' => $items,
+            'makingEligible' => $items->count(),
             'statusCounts' => $items->countBy('status'),
             'metalWeights' => $items->groupBy('metal')->map->sum('weight'),
             'events' => $history->forPacket($this->packet),

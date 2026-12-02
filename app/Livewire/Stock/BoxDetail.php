@@ -93,6 +93,10 @@ class BoxDetail extends Component
         $this->dispatch('toast', message: 'QR label issued. Print it from the panel.', type: 'success');
     }
 
+    #[\Livewire\Attributes\On('stock-reassigned')]
+    #[\Livewire\Attributes\On('box-moved')]
+    public function refreshAssignments(): void {}
+
     public function render(StockHistoryService $history)
     {
         $packets = $this->box->packets()

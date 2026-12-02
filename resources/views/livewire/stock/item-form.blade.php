@@ -4,6 +4,15 @@
         :title="$editingId ? 'Edit piece' : ($taggingPurchaseItemId ? 'Tag purchased material' : 'Add a piece')"
         :subtitle="$editingId ? 'Changes are recorded in the piece\'s history.' : 'Fill it top to bottom. The price is worked out for you.'">
 
+        @if ($errors->has('huid_code') || $errors->has('partnerHuid'))
+            <div class="rj-review-alert mb-4" role="alert">
+                <p class="font-bold">Check the HUID before saving</p>
+                @foreach (array_merge($errors->get('huid_code'), $errors->get('partnerHuid')) as $message)
+                    <p>{{ $message }}</p>
+                @endforeach
+            </div>
+        @endif
+
         @if ($taggingPurchaseItemId)
             <div class="flex items-start gap-3 mb-5 px-4 py-3 rounded-xl bg-gold-tint ring-1 ring-inset ring-gold-soft text-[13px] text-gold-dark">
                 <x-ui.icon name="info" :size="16" class="shrink-0 mt-0.5" />
@@ -130,14 +139,12 @@
                         <datalist id="rj-charge-names">@foreach ($chargeNames as $n)<option value="{{ $n }}">@endforeach</datalist>
                         <x-ui.button variant="secondary" size="sm" icon="plus" wire:click="addCharge">Add a charge</x-ui.button>
                     </div>
-                    @if ($metal === 'diamond')
-                        <x-ui.field label="MRP" for="f-mrp" error="mrp" class="mt-4" hint="A diamond piece is priced at its MRP alone. No daily rate applies.">
+                        <x-ui.field :optional="! $isDiamond" label="MRP" for="f-mrp" error="mrp" class="mt-4" :hint="$isDiamond ? 'Used as the diamond price.' : 'Optional reference price in rupees.'">
                             <div class="relative max-w-[240px]">
                                 <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[13px] text-ink_text-muted pointer-events-none">₹</span>
                                 <input id="f-mrp" type="text" inputmode="decimal" autocomplete="off" wire:model.live.debounce.400ms="mrp" class="rj-input pl-8 tabular @error('mrp') is-invalid @enderror">
                             </div>
                         </x-ui.field>
-                    @endif
                     @if ($isDiamond)
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4 p-4 rounded-xl bg-gold-tint/40 ring-1 ring-inset ring-gold-soft/60">
                             <x-ui.field label="Diamond weight" for="f-dcarat" error="diamond_carat" optional>

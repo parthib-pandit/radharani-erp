@@ -36,6 +36,7 @@
     <div class="flex flex-wrap gap-2 mb-5">
         <x-ui.button icon="plus" wire:click="startEntry('receipt')">Money in</x-ui.button>
         <x-ui.button variant="secondary" icon="minus" wire:click="startEntry('payment')">Money out</x-ui.button>
+        <x-ui.button variant="secondary" wire:click="startReset">Reset balance</x-ui.button>
         <x-ui.button variant="secondary" icon="repeat" wire:click="startTransfer">Move to {{ $otherBook }}</x-ui.button>
         <x-ui.button variant="soft" icon="check-circle" wire:click="startClose">Count and close the day</x-ui.button>
         @unless ($hasOpening)
@@ -72,6 +73,7 @@
                             @if ($l['source'] === 'auto')<x-ui.badge size="sm" tone="info" class="ml-1.5">Automatic</x-ui.badge>@endif
                             @if ($l['reverses'])<x-ui.badge size="sm" tone="warning" class="ml-1.5">Correction</x-ui.badge>@endif
                             @if ($l['reversed'])<x-ui.badge size="sm" class="ml-1.5">Put right</x-ui.badge>@endif
+                            @if ($l['reset'] ?? false)<x-ui.badge size="sm" tone="warning" class="ml-1.5">Balance reset</x-ui.badge>@endif
                             @if ($l['kind'] === 'opening')<x-ui.badge size="sm" tone="gold" class="ml-1.5">Opening</x-ui.badge>@endif
                             @if ($l['note'])<span class="block text-[12px] text-ink_text-muted">{{ $l['note'] }}</span>@endif
                         </td>
@@ -80,7 +82,7 @@
                         <td class="text-right tabular text-danger">{{ $l['amount'] < 0 ? $inr($l['amount']) : '' }}</td>
                         <td class="text-right tabular font-semibold">{{ $inr($l['balance']) }}</td>
                         <td>
-                            @if ($l['source'] === 'manual' && ! $l['reversed'] && ! $l['reverses'] && ! $l['transfer'] && $l['kind'] !== 'opening')
+                            @if ($l['source'] === 'manual' && ! $l['reversed'] && ! $l['reverses'] && ! $l['transfer'] && ! ($l['reset'] ?? false) && $l['kind'] !== 'opening')
                                 <x-ui.button variant="ghost" size="xs" wire:click="startReverse({{ $l['id'] }})" title="Put this right with a new entry">Put right</x-ui.button>
                             @endif
                         </td>
@@ -206,6 +208,34 @@
         <x-slot:footer>
             <x-ui.button variant="secondary" x-on:click="show = false">Cancel</x-ui.button>
             <x-ui.button type="submit" target="saveClose" icon="check">Close the day</x-ui.button>
+        </x-slot:footer>
+    </x-ui.modal>
+    <x-ui.modal wire:model="showReset" title="Reset cash book balance" submit="saveReset" max-width="md">
+        <div class="space-y-4">
+            <x-ui.field label="Which book?" for="cash-reset-book" error="resetBook">
+                <select id="cash-reset-book" wire:model.live="resetBook" class="rj-select">
+                    @foreach ($books as $key => $label)
+                        <option value="{{ $key }}">{{ $label }}</option>
+                    @endforeach
+                    <option value="both">Both cash books</option>
+                </select>
+            </x-ui.field>
+            <div class="rj-review-alert">
+                <p class="font-bold">Today’s balance will become ₹0.</p>
+                @foreach ($books as $key => $label)
+                    @if ($resetBook === 'both' || $resetBook === $key)
+                        <p>{{ $label }} · ₹{{ number_format($balances[$key], 2) }} → ₹0.00</p>
+                    @endif
+                @endforeach
+                <p class="mt-2">The reset appears as a new entry. Earlier transactions and day closes stay in the history.</p>
+            </div>
+            <x-ui.field label="Reason for the reset" for="cash-reset-reason" error="resetReason">
+                <textarea id="cash-reset-reason" maxlength="255" wire:model="resetReason" class="rj-input"></textarea>
+            </x-ui.field>
+        </div>
+        <x-slot:footer>
+            <x-ui.button variant="ghost" x-on:click="show = false">Cancel</x-ui.button>
+            <x-ui.button type="submit">Confirm reset</x-ui.button>
         </x-slot:footer>
     </x-ui.modal>
 </div>
