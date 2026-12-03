@@ -15,6 +15,10 @@
     <figure class="media media--arch plp-head__art" data-art hidden><img alt=""></figure>
   </header>
 
+  @if ($scanMiss)
+    <p class="scan-notice" role="status">No available jewellery matched that label. Check the code or scan again.</p>
+  @endif
+
   <nav class="strip" aria-label="Categories" data-strip></nav>
 
   <div class="plp">

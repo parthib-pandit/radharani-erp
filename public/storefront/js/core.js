@@ -187,6 +187,18 @@
   /* categories ticked "in menu bar" sit in the bar (first five if none are);
      every category is in the "All jewellery" menu */
   /* top bar: the metals from the category tree, each opening its subcategories */
+  function categoryTiles(categories) {
+    return '<div class="nav-tiles">' + categories.map(function (entry) {
+      var category = D.categories.find(function (c) { return c.slug === entry.slug; });
+      var photo = category && category.img
+        ? '<img loading="lazy" src="' + esc(img(category.img, { w: 240, h: 180 })) + '" alt="">'
+        : '<i class="ph ph-diamond" aria-hidden="true"></i>';
+      return '<a class="nav-tile" href="' + esc(shop({ category: entry.slug })) + '">' +
+        '<span class="nav-tile__photo">' + photo + '</span><span>' + esc(entry.name) + '</span></a>';
+    }).join("") + '</div>';
+  }
+
+  var scanButton = '<button class="search__scan" type="button" data-open-scanner aria-label="Scan a jewellery label" title="Scan a jewellery label"><i class="ph ph-barcode" aria-hidden="true"></i></button>';
   var catLinks = (D.menu || [])
     .map(function (m) {
       var cur =
@@ -196,14 +208,9 @@
       return (
         '<div class="has-mega"><button type="button" aria-haspopup="true"' + cur + ">" +
         esc(m.label) + ' <i class="ph ph-caret-down"></i></button>' +
-        '<div class="mega"><div class="wrap"><div><h4>' + esc(m.label) + "</h4>" +
-        '<ul><li><a href="' + shop({ metal: m.metal }) + '">All ' + esc(m.label) + "</a></li>" +
-        m.items
-          .map(function (c) {
-            return '<li><a href="' + shop({ category: c.slug }) + '">' + esc(c.name) + "</a></li>";
-          })
-          .join("") +
-        "</ul></div></div></div></div>"
+        '<div class="mega"><div class="wrap mega__tiles"><div><h4><a href="' +
+        shop({ metal: m.metal }) + '">All ' + esc(m.label) + '</a></h4>' +
+        categoryTiles(m.items) + '</div></div></div></div>'
       );
     })
     .join("");
@@ -294,9 +301,10 @@
     U.shop +
     '">' +
     '<label class="sr-only" for="q">Search jewellery</label>' +
-    '<input id="q" name="q" type="search" placeholder="Search jhumkas, kada, mangalsutra" autocomplete="off" value="' +
+    '<input id="q" name="q" type="search" placeholder="Search jewellery or HUID" autocomplete="off" value="' +
     esc(page === "shop" ? params.get("q") || "" : "") +
     '">' +
+    scanButton +
     '<button type="submit" aria-label="Search"><i class="ph ph-magnifying-glass"></i></button>' +
     "</form>" +
     '<div class="actions">' +
@@ -326,13 +334,8 @@
       .map(function (m) {
         return (
           "<div><h4>" + esc(m.label) + "</h4>" +
-          list(
-            [["All " + m.label, shop({ metal: m.metal })]].concat(
-              m.items.map(function (c) {
-                return [esc(c.name), shop({ category: c.slug })];
-              }),
-            ),
-          ) +
+          categoryTiles(m.items) +
+          '<a class="nav-all" href="' + shop({ metal: m.metal }) + '">All ' + esc(m.label) + '</a>' +
           "</div>"
         );
       })
@@ -391,24 +394,15 @@
     U.shop +
     '">' +
     '<label class="sr-only" for="q2">Search jewellery</label>' +
-    '<input id="q2" name="q" type="search" placeholder="Search jhumkas, kada, mangalsutra" autocomplete="off">' +
+    '<input id="q2" name="q" type="search" placeholder="Search jewellery or HUID" autocomplete="off">' +
+    scanButton +
     '<button type="submit" aria-label="Search"><i class="ph ph-magnifying-glass"></i></button>' +
     "</form>" +
     '<nav aria-label="Mobile">' +
     '<a href="' +
     shop() +
     '">All jewellery <i class="ph ph-caret-right"></i></a>' +
-    D.categories
-      .map(function (c) {
-        return (
-          '<a href="' +
-          shop({ category: c.slug }) +
-          '">' +
-          esc(c.name) +
-          ' <i class="ph ph-caret-right"></i></a>'
-        );
-      })
-      .join("") +
+    categoryTiles(D.categories) +
     (D.metals.indexOf("silver") > -1
       ? '<a href="' +
         shop({ metal: "silver" }) +

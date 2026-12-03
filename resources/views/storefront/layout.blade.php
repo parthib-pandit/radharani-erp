@@ -37,6 +37,16 @@
 
 <div id="rj-header"></div>
 
+<dialog class="scan-dialog" id="storefront-scanner" aria-labelledby="scan-title"
+        data-library="{{ \Illuminate\Support\Facades\Vite::asset('node_modules/html5-qrcode/esm/index.js') }}">
+  <form method="dialog">
+    <h2 id="scan-title">Scan a jewellery label</h2>
+    <button type="submit" class="icon-btn" aria-label="Close scanner"><i class="ph ph-x" aria-hidden="true"></i></button>
+  </form>
+  <div id="storefront-scan-region"></div>
+  <p data-scan-status role="status"></p>
+</dialog>
+
 <div id="smooth-wrapper">
 <div id="smooth-content">
 @yield('content')
@@ -49,6 +59,7 @@
 <script>window.RJ_DATA = @json($rj, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG);</script>
 <script src="{{ \App\Support\StorefrontAsset::url('js/gsap-bundle.js') }}"></script>
 <script src="{{ \App\Support\StorefrontAsset::url('js/core.js') }}"></script>
+<script src="{{ \App\Support\StorefrontAsset::url('js/scanner.js') }}"></script>
 <script src="{{ \App\Support\StorefrontAsset::url('js/'.$page.'.js') }}"></script>
 @stack('scripts')
 </body>
