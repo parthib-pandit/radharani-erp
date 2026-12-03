@@ -88,7 +88,7 @@
       </div>
       <div class="cat-grid">
         @foreach ($categories as $c)
-        <a class="cat zoom" href="{{ $shop(['category' => $c['slug']]) }}"><figure class="media"><img loading="lazy" src="{{ Img::sized($c['img'], 400, 400, 75) }}" alt="{{ $c['name'] }}"></figure><span>{{ $c['name'] }}</span></a>
+        <a class="cat zoom" href="{{ $shop(['category' => $c['slug']]) }}"><figure class="media">@if ($c['img'])<img loading="lazy" src="{{ Img::sized($c['img'], 480, 400, 75) }}" alt="">@else<i class="ph ph-diamond" aria-hidden="true"></i>@endif</figure><span>{{ $c['name'] }}</span></a>
         @endforeach
         @if (collect($rj['metals'])->contains('silver'))
         <a class="cat zoom" href="{{ $shop(['metal' => 'silver']) }}"><figure class="media"><img loading="lazy" src="https://images.unsplash.com/photo-1573408301185-9146fe634ad0?auto=format&fit=crop&w=400&h=400&q=75" alt="Silver piece with clear stones"></figure><span>Silver</span></a>

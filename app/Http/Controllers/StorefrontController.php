@@ -2,6 +2,8 @@
 namespace App\Http\Controllers;
 
 use App\Services\StorefrontCatalog;
+use App\Support\StockLookup;
+use Illuminate\Http\Request;
 
 /**
  * Public website. Plain controllers (no Livewire): each page ships its data
@@ -26,11 +28,22 @@ class StorefrontController extends Controller
         ]);
     }
 
-    public function shop()
+    public function shop(Request $request)
     {
+        $scan = $request->query('scan');
+        $term = $scan ?? $request->query('q');
+        $rj = $this->catalog->payload();
+
+        if (is_string($term) && strlen($term) <= 255 && ($item = StockLookup::item($term))) {
+            if ($rj['products']->contains('id', $item->slug)) {
+                return redirect()->route('storefront.product', $item->slug);
+            }
+        }
+
         return view('storefront.shop', [
             'page' => 'shop',
-            'rj' => $this->catalog->payload(),
+            'rj' => $rj,
+            'scanMiss' => $scan !== null,
             'title' => 'All jewellery | Radharani Jewellery Works',
         ]);
     }
